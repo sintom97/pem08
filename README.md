@@ -36,7 +36,7 @@
 ### 1. Клонирование и зависимости
 
 ```bash
-git clone https://github.com/Toxap/pem08.git
+git clone https://github.com/sintom97/pem08.git
 cd pem08
 
 python -m venv venv
@@ -132,8 +132,8 @@ pem08/
 
 Репозиторий **публичный** — можно просматривать код, форкать и оставлять комментарии:
 
-- [Issues](https://github.com/Toxap/pem08/issues) — вопросы и предложения  
-- [Discussions](https://github.com/Toxap/pem08/discussions) — разбор кейса (если включены в настройках репозитория)
+- [Issues](https://github.com/sintom97/pem08/issues) — вопросы и предложения  
+- [Discussions](https://github.com/sintom97/pem08/discussions) — разбор кейса (если включены в настройках репозитория)
 
 ## Лицензия
 
