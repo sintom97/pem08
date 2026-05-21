@@ -18,7 +18,10 @@ from backend.models.schemas import (
     ImageAnalysisResponse,
     ParseDemoRequest,
     ParseDemoResponse,
+    ParseCompetitorsResponse,
     ParsedContent,
+    CompetitorScrapedData,
+    CompetitorParseResult,
     HistoryResponse
 )
 from backend.services.openai_service import openai_service
@@ -233,7 +236,8 @@ async def parse_demo(request: ParseDemoRequest):
         # Открываем страницу в Chrome и делаем скриншот
         logger.info("  🔍 Запуск парсинга...")
         parse_start = time.time()
-        title, h1, first_paragraph, screenshot_bytes, error = await parser_service.parse_url(request.url)
+        title, h1, first_paragraph, screenshot_bytes, error, competitor_data = await parser_service.parse_url(request.url)
+        scraped_context = parser_service.format_competitor_data(competitor_data)
         parse_elapsed = time.time() - parse_start
         logger.info(f"  ✓ Парсинг завершён за {parse_elapsed:.2f} сек")
         
@@ -262,24 +266,28 @@ async def parse_demo(request: ParseDemoRequest):
                 url=request.url,
                 title=title,
                 h1=h1,
-                first_paragraph=first_paragraph
+                first_paragraph=first_paragraph,
+                scraped_context=scraped_context or None,
             )
         else:
             logger.warning("  ⚠ Скриншот недоступен, fallback на текстовый анализ")
             analysis = await openai_service.analyze_parsed_content(
                 title=title,
                 h1=h1,
-                paragraph=first_paragraph
+                paragraph=first_paragraph,
+                scraped_context=scraped_context or None,
             )
         
         ai_elapsed = time.time() - ai_start
         logger.info(f"  ✓ AI анализ завершён за {ai_elapsed:.2f} сек")
         
+        scraped = CompetitorScrapedData(**competitor_data) if competitor_data else None
         parsed_content = ParsedContent(
             url=request.url,
             title=title,
             h1=h1,
             first_paragraph=first_paragraph,
+            competitor_data=scraped,
             analysis=analysis
         )
         
@@ -307,6 +315,49 @@ async def parse_demo(request: ParseDemoRequest):
         return ParseDemoResponse(
             success=False,
             error=str(e)
+        )
+
+
+@app.post("/parse_competitors", response_model=ParseCompetitorsResponse)
+async def parse_competitors():
+    """
+    Автоматический сбор данных со всех сайтов конкурентов из config.competitor_urls
+    """
+    logger.info("=" * 50)
+    logger.info("🌐 API: МАССОВЫЙ ПАРСИНГ КОНКУРЕНТОВ")
+    logger.info(f"  URL в config: {len(settings.competitor_urls)}")
+
+    try:
+        raw = await parser_service.parse_all_competitors()
+        items = [
+            CompetitorParseResult(
+                url=r["url"],
+                title=r.get("title"),
+                h1=r.get("h1"),
+                first_paragraph=r.get("first_paragraph"),
+                competitor_data=CompetitorScrapedData(**r["competitor_data"]) if r.get("competitor_data") else None,
+                scraped_context=r.get("scraped_context"),
+                error=r.get("error"),
+                has_screenshot=r.get("has_screenshot", False),
+            )
+            for r in raw
+        ]
+        succeeded = sum(1 for i in items if not i.error)
+        logger.info(f"  ✅ Готово: {succeeded}/{len(items)}")
+        logger.info("=" * 50)
+        return ParseCompetitorsResponse(
+            success=succeeded > 0,
+            total=len(items),
+            succeeded=succeeded,
+            items=items,
+        )
+    except Exception as e:
+        logger.error(f"  ❌ ОШИБКА: {e}")
+        return ParseCompetitorsResponse(
+            success=False,
+            total=0,
+            succeeded=0,
+            error=str(e),
         )
 
 

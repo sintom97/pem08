@@ -1,137 +1,140 @@
-# 🔍 Мониторинг конкурентов - AI Ассистент
+# Мониторинг конкурентов — мультимодальный AI-ассистент
 
-MVP приложение для анализа конкурентной среды с поддержкой мультимодальности (текст и изображения).
+Учебный проект **PEm08** (мультимодальное приложение): MVP для анализа конкурентов на рынке **корпоративных ERP-решений** с помощью текста, изображений и автоматического парсинга сайтов.
 
 ![Python](https://img.shields.io/badge/Python-3.9+-blue.svg)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.104+-green.svg)
-![OpenAI](https://img.shields.io/badge/OpenAI-GPT--4o-purple.svg)
+![OpenRouter](https://img.shields.io/badge/OpenRouter-API-purple.svg)
+![PyQt6](https://img.shields.io/badge/Desktop-PyQt6-orange.svg)
 
-## 📋 Описание
+## Кейс проекта
 
-Приложение позволяет:
-- **Анализировать текст конкурентов** — получать структурированную аналитику с сильными/слабыми сторонами, уникальными предложениями и рекомендациями
-- **Анализировать изображения** — баннеры, скриншоты сайтов, упаковки товаров с оценкой визуального стиля
-- **Парсить сайты** — автоматически извлекать и анализировать контент по URL
-- **Хранить историю** — последние 10 запросов сохраняются для быстрого доступа
+**Задача:** помочь продуктовой команде быстро оценивать позиционирование крупных игроков ERP-рынка (SAP, Oracle, Microsoft Dynamics, IBM, Infor) и отдельных лендингов конкурентов.
 
-## 🚀 Быстрый старт
+**Решение:**
 
-### 1. Клонирование и установка зависимостей
+1. **Текст** — анализ описаний продуктов, офферов и рекламных материалов (сильные/слабые стороны, УТП, рекомендации).
+2. **Изображения** — разбор баннеров, скриншотов сайтов и упаковки (маркетинговые инсайты, оценка визуального стиля).
+3. **Парсинг сайтов (Selenium + Chrome)** — headless-сбор `title`, `H1`, абзаца, цен, функций, CTA и скриншота; затем AI-анализ через Vision API.
+4. **Массовый парсинг** — обход списка URL конкурентов из `config.py` / `.env`.
+5. **Desktop (PyQt6)** — тот же функционал в нативном приложении, собирается через PyInstaller.
+
+**Стек:** FastAPI, OpenRouter (OpenAI-совместимый API), Selenium, PyQt6, PyInstaller.
+
+## Возможности
+
+| Модуль | Описание |
+|--------|----------|
+| Веб-UI | `frontend/` — тёмная тема, анализ текста/изображений, парсинг URL, история |
+| REST API | Swagger: `/docs` |
+| AI | `openai/gpt-4o-mini` через [OpenRouter](https://openrouter.ai/) |
+| Парсер | Selenium + ChromeDriver Manager, список URL в `backend/config.py` |
+| Desktop | `desktop/` — PyQt6 + `build.py` → `CompetitorMonitor` (.app / .exe) |
+
+## Быстрый старт
+
+### 1. Клонирование и зависимости
 
 ```bash
-# Клонируйте репозиторий
-cd competitor-monitor
+git clone https://github.com/Toxap/pem08.git
+cd pem08
 
-# Создайте виртуальное окружение
 python -m venv venv
-
-# Активируйте окружение
-# Windows:
-venv\Scripts\activate
-# Linux/Mac:
-source venv/bin/activate
-
-# Установите зависимости
+source venv/bin/activate   # Windows: venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-### 2. Настройка переменных окружения
+### 2. Переменные окружения
 
-Создайте файл `.env` в корне проекта (используйте `env.example.txt` как шаблон):
-
-```env
-OPENAI_API_KEY=your_openai_api_key_here
-OPENAI_MODEL=gpt-4o-mini
-OPENAI_VISION_MODEL=gpt-4o-mini
-```
-
-### 3. Запуск приложения
+Скопируйте шаблон и укажите ключ OpenRouter:
 
 ```bash
-# Запуск сервера
-python -m uvicorn backend.main:app --reload --host 0.0.0.0 --port 8000
+cp env.example.txt .env
 ```
 
-Приложение будет доступно по адресу: http://localhost:8000
+```env
+OPENROUTER_API_KEY=your_key_here
+OPENAI_MODEL=openai/gpt-4o-mini
+OPENAI_VISION_MODEL=openai/gpt-4o-mini
 
-## 📁 Структура проекта
+# Опционально: URL конкурентов через запятую
+# COMPETITOR_URLS=https://www.sap.com/products/erp.html,https://www.oracle.com/erp/
+PARSER_TIMEOUT=30
+```
+
+> Файл `.env` в `.gitignore` — секреты не попадают в репозиторий.
+
+### 3. Запуск backend
+
+```bash
+uvicorn run:app --reload
+```
+
+- Приложение: http://localhost:8000  
+- Документация API: http://localhost:8000/docs  
+
+### 4. Desktop (опционально)
+
+```bash
+# Терминал 1 — backend (см. выше)
+# Терминал 2:
+cd desktop
+pip install -r requirements.txt
+python main.py
+# Сборка: python build.py  →  dist/CompetitorMonitor.app (macOS) или .exe (Windows)
+```
+
+**Требования для парсинга:** установленный Google Chrome.
+
+## API (основное)
+
+| Метод | Эндпоинт | Назначение |
+|-------|----------|------------|
+| POST | `/analyze_text` | Анализ текста конкурента |
+| POST | `/analyze_image` | Анализ изображения (multipart) |
+| POST | `/parse_demo` | Парсинг одного URL + AI-анализ |
+| POST | `/parse_competitors` | Автопарсинг всех URL из config |
+| GET | `/history` | Последние 10 запросов |
+| DELETE | `/history` | Очистка истории |
+| GET | `/health` | Проверка сервиса |
+
+Подробнее: [docs.md](docs.md)
+
+## Структура проекта
 
 ```
-competitor-monitor/
+pem08/
 ├── backend/
-│   ├── __init__.py
-│   ├── main.py              # FastAPI приложение
-│   ├── config.py            # Конфигурация
-│   ├── models/
-│   │   ├── __init__.py
-│   │   └── schemas.py       # Pydantic модели
+│   ├── main.py                 # FastAPI
+│   ├── config.py               # URL конкурентов, OpenRouter, парсер
+│   ├── models/schemas.py
 │   └── services/
-│       ├── __init__.py
-│       ├── openai_service.py    # Работа с OpenAI API
-│       ├── parser_service.py    # Парсинг веб-страниц
-│       └── history_service.py   # Управление историей
-├── frontend/
-│   ├── index.html           # HTML страница
-│   ├── styles.css           # Стили
-│   └── app.js               # JavaScript логика
-├── requirements.txt         # Зависимости Python
-├── env.example.txt          # Пример .env файла
-├── history.json             # Файл истории (создаётся автоматически)
-├── README.md                # Этот файл
-└── docs.md                  # Документация API
+│       ├── openai_service.py   # OpenRouter + Vision
+│       ├── parser_service.py   # Selenium
+│       └── history_service.py
+├── frontend/                   # Веб-интерфейс
+├── desktop/                    # PyQt6 + build.py
+├── run.py                      # Точка входа uvicorn
+├── requirements.txt
+├── env.example.txt
+└── docs.md
 ```
 
-## 🔧 Функциональность
+## URL конкурентов (по умолчанию)
 
-### Анализ текста (`/analyze_text`)
-- Принимает текст конкурента (минимум 10 символов)
-- Возвращает:
-  - Сильные стороны
-  - Слабые стороны
-  - Уникальные предложения
-  - Рекомендации по улучшению
-  - Общее резюме
+В `backend/config.py` заданы сайты ERP-вендоров:
 
-### Анализ изображений (`/analyze_image`)
-- Принимает изображения: PNG, JPG, GIF, WEBP
-- Возвращает:
-  - Описание изображения
-  - Маркетинговые инсайты
-  - Оценку визуального стиля (0-10)
-  - Рекомендации
+- SAP, Oracle, Microsoft Dynamics, IBM, Infor  
 
-### Парсинг сайтов (`/parse_demo`)
-- Принимает URL сайта
-- Извлекает: title, h1, первый абзац
-- Автоматически анализирует извлечённый контент
+Список можно переопределить в `.env` (`COMPETITOR_URLS`).
 
-### История (`/history`)
-- Хранит последние 10 запросов
-- Сохраняет тип запроса, краткое описание, время
+## Обратная связь
 
-## 🛠️ Технологии
+Репозиторий **публичный** — можно просматривать код, форкать и оставлять комментарии:
 
-- **Backend**: FastAPI, Python 3.9+
-- **AI**: OpenAI GPT-4o-mini (или GPT-4.1)
-- **Frontend**: Vanilla JS, CSS3
-- **Парсинг**: BeautifulSoup4, httpx
-- **Валидация**: Pydantic
+- [Issues](https://github.com/Toxap/pem08/issues) — вопросы и предложения  
+- [Discussions](https://github.com/Toxap/pem08/discussions) — разбор кейса (если включены в настройках репозитория)
 
-## 📖 API Документация
-
-После запуска сервера доступна интерактивная документация:
-- Swagger UI: http://localhost:8000/docs
-- ReDoc: http://localhost:8000/redoc
-
-Подробная документация API в файле [docs.md](docs.md)
-
-## ⚠️ Требования
-
-- Python 3.9+
-- OpenAI API ключ с доступом к GPT-4o-mini или GPT-4.1
-- Интернет-соединение для работы AI и парсинга
-
-## 📝 Лицензия
+## Лицензия
 
 MIT License
-

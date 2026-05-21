@@ -1,6 +1,6 @@
 """
-Сервис для работы с ProxyAPI (OpenAI-совместимый API)
-https://proxyapi.ru/docs/openai-text-generation
+Сервис для работы с OpenRouter (OpenAI-совместимый API)
+https://openrouter.ai/docs
 """
 import base64
 import json
@@ -19,20 +19,19 @@ logger = logging.getLogger("competitor_monitor.openai")
 
 
 class OpenAIService:
-    """Сервис для анализа через ProxyAPI"""
+    """Сервис для анализа через OpenRouter"""
     
     def __init__(self):
         logger.info("=" * 50)
         logger.info("Инициализация OpenAI сервиса")
-        logger.info(f"  Base URL: {settings.proxy_api_base_url}")
+        logger.info(f"  Base URL: {settings.openrouter_base_url}")
         logger.info(f"  Модель текста: {settings.openai_model}")
         logger.info(f"  Модель vision: {settings.openai_vision_model}")
-        logger.info(f"  API ключ: {'*' * 10}...{settings.proxy_api_key[-4:] if settings.proxy_api_key else 'НЕ ЗАДАН'}")
+        logger.info(f"  API ключ: {'*' * 10}...{settings.openrouter_api_key[-4:] if settings.openrouter_api_key else 'НЕ ЗАДАН'}")
         
-        # ProxyAPI - OpenAI-совместимый API для России
         self.client = OpenAI(
-            api_key=settings.proxy_api_key,
-            base_url=settings.proxy_api_base_url
+            api_key=settings.openrouter_api_key,
+            base_url=settings.openrouter_base_url
         )
         self.model = settings.openai_model
         self.vision_model = settings.openai_vision_model
@@ -73,21 +72,30 @@ class OpenAIService:
         logger.info(f"  Превью: {text[:100]}...")
         logger.info(f"  Модель: {self.model}")
         
-        system_prompt = """Ты — эксперт по конкурентному анализу. Проанализируй предоставленный текст конкурента и верни структурированный JSON-ответ.
+        system_prompt = """Ты — эксперт по конкурентному анализу в сфере ERP-решений и корпоративного ПО (SAP, Oracle, Microsoft Dynamics и т.д.). Проанализируй предоставленный текст конкурента и верни структурированный JSON-ответ.
 
 Формат ответа (строго JSON):
 {
+    "company": ["Компания 1", "Коимпания 2", ...],
     "strengths": ["сильная сторона 1", "сильная сторона 2", ...],
     "weaknesses": ["слабая сторона 1", "слабая сторона 2", ...],
     "unique_offers": ["уникальное предложение 1", "уникальное предложение 2", ...],
     "recommendations": ["рекомендация 1", "рекомендация 2", ...],
-    "summary": "Краткое резюме анализа"
+    "summary": "Краткое резюме анализа",
+    "enterprise_readiness_score": 8,
+    "innovation_score": 7,
+    "integration_capabilities": ["API", "SAP HANA", "RISE with SAP", ...]
 }
+
+Дополнительные поля:
+- enterprise_readiness_score: оценка готовности для крупного бизнеса (0-10)
+- innovation_score: оценка инновационности решения (0-10)
+- integration_capabilities: список интеграционных возможностей, упомянутых в тексте
 
 Важно:
 - Каждый массив должен содержать 3-5 пунктов
 - Пиши на русском языке
-- Будь конкретен и практичен в рекомендациях"""
+- Анализируй текст с точки зрения ERP-рынка"""
 
         start_time = time.time()
         logger.info("  Отправка запроса к API...")
@@ -139,22 +147,31 @@ class OpenAIService:
         logger.info(f"  MIME тип: {mime_type}")
         logger.info(f"  Модель: {self.vision_model}")
         
-        system_prompt = """Ты — эксперт по визуальному маркетингу и дизайну. Проанализируй изображение конкурента (баннер, сайт, упаковка товара и т.д.) и верни структурированный JSON-ответ.
+        system_prompt = """Ты — эксперт по визуальному маркетингу в B2B и корпоративном сегменте (SAP, Oracle, консалтинг). Проанализируй изображение конкурента и верни структурированный JSON-ответ.
 
 Формат ответа (строго JSON):
 {
+    "company": ["Компания 1", "Коимпания 2", ...],
     "description": "Детальное описание того, что изображено",
     "marketing_insights": ["инсайт 1", "инсайт 2", ...],
     "visual_style_score": 7,
     "visual_style_analysis": "Анализ визуального стиля конкурента",
-    "recommendations": ["рекомендация 1", "рекомендация 2", ...]
+    "recommendations": ["рекомендация 1", "рекомендация 2", ...],
+    "corporate_trust_score": 8,
+    "b2b_appeal_score": 7,
+    "cta_clarity_score": 6
 }
 
+Дополнительные поля:
+- corporate_trust_score: насколько дизайн вызывает доверие у крупного бизнеса (0-10)
+- b2b_appeal_score: насколько дизайн соответствует B2B-аудитории (0-10)
+- cta_clarity_score: насколько понятны и заметны призывы к действию (0-10)
+
 Важно:
-- visual_style_score от 0 до 10
-- Каждый массив должен содержать 3-5 пунктов
-- Пиши на русском языке
-- Оценивай: цветовую палитру, типографику, композицию, UX/UI элементы"""
+- Оценивай: цветовую палитру (корпоративные цвета), типографику, композицию
+- Учитывай B2B-контекст: строгость, профессионализм, доверие
+- Пиши на русском языке"""
+
 
         start_time = time.time()
         logger.info("  Отправка запроса к Vision API...")
@@ -213,10 +230,11 @@ class OpenAIService:
             raise
     
     async def analyze_parsed_content(
-        self, 
-        title: Optional[str], 
-        h1: Optional[str], 
-        paragraph: Optional[str]
+        self,
+        title: Optional[str],
+        h1: Optional[str],
+        paragraph: Optional[str],
+        scraped_context: Optional[str] = None,
     ) -> CompetitorAnalysis:
         """Анализ распарсенного контента сайта"""
         logger.info("📄 Анализ распарсенного контента")
@@ -231,7 +249,9 @@ class OpenAIService:
             content_parts.append(f"Главный заголовок (H1): {h1}")
         if paragraph:
             content_parts.append(f"Первый абзац: {paragraph}")
-        
+        if scraped_context:
+            content_parts.append(f"Данные с сайта (Selenium):\n{scraped_context}")
+
         combined_text = "\n\n".join(content_parts)
         
         if not combined_text.strip():
@@ -248,7 +268,8 @@ class OpenAIService:
         url: str,
         title: Optional[str] = None,
         h1: Optional[str] = None,
-        first_paragraph: Optional[str] = None
+        first_paragraph: Optional[str] = None,
+        scraped_context: Optional[str] = None,
     ) -> CompetitorAnalysis:
         """Комплексный анализ сайта конкурента по скриншоту"""
         logger.info("=" * 50)
@@ -267,7 +288,9 @@ class OpenAIService:
             context_parts.append(f"Главный заголовок (H1): {h1}")
         if first_paragraph:
             context_parts.append(f"Текст на странице: {first_paragraph[:300]}")
-        
+        if scraped_context:
+            context_parts.append(f"Данные с сайта (Selenium):\n{scraped_context[:800]}")
+
         context = "\n".join(context_parts)
         logger.debug(f"  Контекст:\n{context}")
         

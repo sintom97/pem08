@@ -64,20 +64,41 @@ def build_exe():
     result = subprocess.run(pyinstaller_args, cwd=current_dir)
     
     if result.returncode == 0:
-        exe_path = current_dir / "dist" / f"{app_name}.exe"
-        
-        if exe_path.exists():
-            size_mb = exe_path.stat().st_size / (1024 * 1024)
+        dist_dir = current_dir / "dist"
+        exe_path = dist_dir / f"{app_name}.exe"
+        app_bundle = dist_dir / f"{app_name}.app"
+        mac_binary = dist_dir / app_name
+
+        artifact = None
+        if sys.platform == "win32" and exe_path.exists():
+            artifact = exe_path
+        elif app_bundle.exists():
+            artifact = app_bundle
+        elif mac_binary.exists():
+            artifact = mac_binary
+        elif exe_path.exists():
+            artifact = exe_path
+
+        if artifact:
+            if artifact.is_dir():
+                size_mb = sum(f.stat().st_size for f in artifact.rglob("*") if f.is_file()) / (1024 * 1024)
+            else:
+                size_mb = artifact.stat().st_size / (1024 * 1024)
             print("\n" + "=" * 60)
             print("✅ СБОРКА ЗАВЕРШЕНА УСПЕШНО!")
             print("=" * 60)
-            print(f"\n📁 Файл: {exe_path}")
+            print(f"\n📁 Артефакт: {artifact}")
             print(f"📊 Размер: {size_mb:.1f} MB")
             print("\n💡 Для запуска:")
-            print(f"   1. Запустите backend: python run.py")
-            print(f"   2. Запустите {app_name}.exe")
+            print("   1. Запустите backend: cd .. && python run.py")
+            if sys.platform == "darwin" and app_bundle.exists():
+                print(f"   2. macOS: open \"{app_bundle}\"")
+            elif sys.platform == "win32":
+                print(f"   2. Windows: {exe_path}")
+            else:
+                print(f"   2. Запуск: {artifact}")
         else:
-            print("\n❌ Ошибка: .exe файл не найден")
+            print("\n❌ Ошибка: исполняемый файл не найден в dist/")
     else:
         print("\n❌ Ошибка сборки")
         sys.exit(1)

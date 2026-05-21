@@ -38,13 +38,43 @@ class ImageAnalysis(BaseModel):
     recommendations: List[str] = Field(default_factory=list, description="Рекомендации")
 
 
+class CompetitorScrapedData(BaseModel):
+    """Данные, собранные Selenium с сайта конкурента"""
+    pricing_info: Optional[str] = None
+    features: List[str] = Field(default_factory=list)
+    testimonials: List[str] = Field(default_factory=list)
+    cta_text: Optional[str] = None
+
+
 class ParsedContent(BaseModel):
     """Результат парсинга страницы"""
     url: str
     title: Optional[str] = None
     h1: Optional[str] = None
     first_paragraph: Optional[str] = None
+    competitor_data: Optional[CompetitorScrapedData] = None
     analysis: Optional[CompetitorAnalysis] = None
+    error: Optional[str] = None
+
+
+class CompetitorParseResult(BaseModel):
+    """Результат парсинга одного URL из списка config"""
+    url: str
+    title: Optional[str] = None
+    h1: Optional[str] = None
+    first_paragraph: Optional[str] = None
+    competitor_data: Optional[CompetitorScrapedData] = None
+    scraped_context: Optional[str] = None
+    error: Optional[str] = None
+    has_screenshot: bool = False
+
+
+class ParseCompetitorsResponse(BaseModel):
+    """Ответ массового парсинга конкурентов"""
+    success: bool
+    total: int
+    succeeded: int
+    items: List[CompetitorParseResult] = Field(default_factory=list)
     error: Optional[str] = None
 
 

@@ -2,6 +2,10 @@
 __pycache__/
 *.py[cod]
 
+# Secrets
+.env
+.env.*
+
 # Virtual env
 .venv/
 venv/
@@ -12,10 +16,15 @@ env/
 .idea/
 .vscode/
 
+# Runtime / local data
+history.json
+
 # Builds / binaries
 dist/
 build/
 *.exe
+desktop/build/
+desktop/dist/
 
 # OS junk
 .DS_Store
